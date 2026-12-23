@@ -1,8 +1,10 @@
 # ftorium
 
+[Установка зависимостей, запуск и проверка бета-версии](#beta-test)
+
 A minimalist, lightweight web browser for Linux, built with Tauri 2, Rust and WebKitGTK.
 
-One compact top row, no visual noise, themes borrowed from the periodic table, and everything it remembers about you lives in plain text files you can read yourself.
+One compact top row, no visual noise, themes borrowed from the periodic table, and local files for history and pinned pages.
 
 > **Status:** early development. Linux only. Developed and tested on Arch Linux (Hyprland, Wayland, NVIDIA). Expect rough edges and missing features, see [Known limitations](#known-limitations) and the [Roadmap](#roadmap).
 
@@ -11,21 +13,18 @@ One compact top row, no visual noise, themes borrowed from the periodic table, a
 **Browsing**
 
 - Compact single-row interface: back, forward, reload, address bar, tabs, pinned pages and actions share one line.
-- Tabs with open and close animations. Each tab is its own WebKitGTK webview, so tabs are isolated from each other. Middle click closes a tab.
+- Tabs with open and close animations. Each tab is its own WebKitGTK webview. Middle click closes a tab.
 - Smart address bar: type a URL or a search query. Local addresses such as `localhost:3000` and IPs open over `http`, domains over `https`, anything else is searched.
 - Search engines: DuckDuckGo (default), Google, Bing, Brave Search, Ecosia, Startpage, Yandex, or your own URL template with `%s`.
 - Pinned pages: pin the current page with one click and it appears next to the address bar. Click opens it, middle click opens it in a new tab, right click unpins.
 - History page with search, grouping by day, per-entry removal and a two-step "clear all". Visited pages and searches are stored in plain text files.
-- Site permissions panel (Camera, Microphone, Location, Notifications, Pop-ups) that opens above the page, with the choice remembered per site. See [Known limitations](#known-limitations).
+- The site permissions sidebar lets you ask or block camera, microphone, location and notification requests. Pop-ups are blocked.
 
 **Privacy and security**
 
-- Ad and tracker blocking (experimental): EasyList and EasyPrivacy are converted to WebKit content filters.
-- Third-party cookie blocking (switchable) and WebKit Intelligent Tracking Prevention.
-- Web pages get no access to the application. Only the interface webviews can call backend commands, and every command is listed explicitly in the capability file.
-- Tabs can navigate only to `http`, `https`, `about`, `blob` and `data` URLs. Local file access from web content is disabled.
-- A connection indicator on the site button: accent color for HTTPS, yellow for plain HTTP.
-- No telemetry. The only background request is the weekly download of the filter lists.
+- WebKit filters requests using the built-in domain list and your local list in Settings → AdBlock.
+- Only the main interface can invoke the custom Rust commands. Navigation is limited to HTTP, HTTPS and `about:blank`.
+- The site button highlights plain HTTP connections.
 
 **Look and feel**
 
@@ -33,47 +32,108 @@ One compact top row, no visual noise, themes borrowed from the periodic table, a
 - 13 named themes: Gruvbox Dark and Light, Kanagawa Wave and Dragon, Catppuccin Mocha and Latte, Nord, Tokyo Night, Dracula, Rosé Pine and Rosé Pine Dawn, Everforest, One Dark.
 - Custom theme editor: set every part of the interface (page background, toolbar, active tab, borders, text, accent and more) with HSL sliders or hex codes and see the result live.
 - Start page with the tile of the selected element and a sliding information panel.
-- Animated first-run setup with a test tube that fills up as you go.
-- Firefox-style settings page with search: General, Search, Appearance, Privacy.
+- First-run setup in English or Russian with a review step.
+- Firefox-style settings page with search: General, Search, Appearance, Privacy and AdBlock.
 
-## Requirements
+<a id="beta-test"></a>
 
-- Linux with WebKitGTK 4.1 (`webkit2gtk-4.1`). Developed against WebKitGTK 2.54.
-- Rust (stable) and Node.js (20.19+ or 22.12+) with npm.
-- Tauri 2.13 or newer: child webviews on Linux need the `unstable` feature, and positioning them correctly requires 2.13+.
+## Тестирование бета-версии
 
-On Arch Linux:
+Для теста нужен Linux с графическим сеансом Wayland или X11. При первой сборке npm и Cargo скачивают зависимости. Запускайте браузер от обычного пользователя.
+
+### 1. Установите зависимости
+
+**Arch Linux** — обновите систему и установите инструменты сборки, Node.js, Rust и библиотеки интерфейса одной командой.
 
 ```bash
-sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg xdotool nodejs npm rust
+sudo pacman -Syu --needed git base-devel pkgconf curl wget file openssl \
+  gtk3 webkit2gtk-4.1 librsvg xdotool nodejs npm rust
 ```
 
-For video and audio on web pages install the GStreamer plugins as well, otherwise WebKit logs `autoaudiosink not found`:
+Если вы уже используете rustup, уберите пакет `rust` из команды и выполните `rustup update stable`. Для проверки воспроизведения видео и звука дополнительно установите плагины GStreamer.
 
 ```bash
 sudo pacman -S --needed gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav
 ```
 
-On other distributions follow the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for Linux.
-
-## Build and run
+**Ubuntu 24.04 / Debian 13** — установите системные библиотеки и инструменты сборки.
 
 ```bash
-git clone https://github.com/ultifirnen/ftorium.git
-cd ftorium
-npm install
+sudo apt update
+sudo apt install git build-essential pkg-config curl wget file libssl-dev \
+  libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+  librsvg2-dev libxdo-dev
+```
+
+Установите [Node.js LTS с npm](https://nodejs.org/en/download) и [Rust stable через rustup](https://rustup.rs/), если их ещё нет или версии из репозитория дистрибутива устарели. После установки откройте новый терминал. Для других дистрибутивов см. [системные зависимости Tauri для Linux](https://v2.tauri.app/start/prerequisites/#linux).
+
+Проверьте версии. Для этой сборки используйте Rust 1.92 или новее и Node.js 22.12 или новее. Последняя команда должна вывести две версии библиотек. Число 4.1 в имени пакета WebKitGTK обозначает версию API, поэтому вывод вида `2.54.4` нормален.
+
+```bash
+node --version
+npm --version
+rustc --version
+cargo --version
+pkg-config --modversion gtk+-3.0 webkit2gtk-4.1
+```
+
+### 2. Скачайте проект и запустите браузер
+
+```bash
+git clone https://github.com/ultifirnen/ftorium-brow.git
+cd ftorium-brow
+npm ci
 npm run tauri dev
 ```
 
-The first build compiles all Rust dependencies and takes several minutes.
+Если репозиторий уже скачан, начните с `npm ci` в его корне. Локальный Tauri CLI устанавливается вместе с зависимостями. Первая сборка Rust может занять несколько минут. Дождитесь отдельного окна ftorium. Команда `npm run dev` запускает только интерфейс Vite без нативных вкладок и истории.
 
-A release binary can be built with:
+Для остановки нажмите `Ctrl+C` в терминале. При следующем запуске из той же папки достаточно `npm run tauri dev`.
+
+### 3. Проверьте основные функции
+
+| Действие | Ожидаемый результат |
+| --- | --- |
+| Выберите язык, тему и поисковик. Завершите настройку и перезапустите браузер. | Выбор сохранён. Чтобы повторить настройку, откройте «Настройки → Основные → Пройти заново». |
+| Откройте несколько вкладок, быстро переключайтесь между ними и закройте одну средней кнопкой мыши. | Активная вкладка соответствует странице. При загрузке иконки крестик остаётся на месте. |
+| На открытом сайте нажмите кнопку слева в адресной строке. | Панель разрешений видна целиком, сайт сдвигается вправо. |
+| Включите сохранение истории, откройте `https://example.org`, закрепите страницу и выполните поиск из адресной строки. | После перезапуска в истории есть страница и запрос, закреплённая страница осталась на панели. |
+| Добавьте `example.org` в «Настройки → AdBlock», сохраните список и откройте адрес в новой вкладке. Затем удалите строку и снова сохраните. | С правилом сайт блокируется. После удаления правила и обновления страница снова открывается. |
+
+Файлы создаются по мере использования функций. Проверить их наличие можно без вывода самой истории.
+
+```bash
+ls -l "${XDG_DATA_HOME:-$HOME/.local/share}/ftorium"
+```
+
+### 4. Проверьте сборку и тесты
+
+В корне проекта выполните обе команды. Первая проверяет TypeScript и собирает интерфейс, вторая запускает тесты Rust.
+
+```bash
+npm run build
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+```
+
+Для отдельного исполняемого файла без установочного пакета выполните следующие команды.
 
 ```bash
 npm run tauri build -- --no-bundle
+./src-tauri/target/release/ftorium
 ```
 
-The result is `src-tauri/target/release/ftorium`. See [Known limitations](#known-limitations) before relying on release builds.
+Если окно пустое, см. [Troubleshooting](#troubleshooting). Если ошибка повторяется, [создайте issue](https://github.com/ultifirnen/ftorium-brow/issues/new). Укажите дистрибутив, Wayland или X11, вывод `git rev-parse --short HEAD`, шаги, ожидаемый и фактический результат. Приложите только относящиеся к ошибке строки терминала, убрав личные адреса, токены и поисковые запросы.
+
+## Build and run
+
+Install the [Linux prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/#linux), Git, Rust stable (1.92+), Node.js (22.12+) and npm. The setup guide above includes Arch Linux, Ubuntu and Debian commands.
+
+```bash
+git clone https://github.com/ultifirnen/ftorium-brow.git
+cd ftorium-brow
+npm ci
+npm run tauri dev
+```
 
 ## Keyboard shortcuts
 
@@ -95,17 +155,16 @@ These work while the focus is in the browser interface (not inside a web page ye
 | Visited pages | `~/.local/share/ftorium/history.log` (`unix ms`, URL, title, tab separated) |
 | Searches | `~/.local/share/ftorium/searches.log` (`unix ms`, query, tab separated) |
 | Pinned pages | `~/.local/share/ftorium/pinned.json` |
-| Ad blocking rules | `~/.local/share/ftorium/adblock/` |
-| Settings and custom themes | WebView local storage (will move to files) |
+| Local block list | `~/.local/share/ftorium/blocked-domains.txt` |
+| Settings, custom themes and site blocks | WebView local storage |
 
 History can be disabled in Settings, Privacy, and cleared from the history page.
 
 ## Project structure
 
 ```text
-ftorium/
+ftorium-brow/
 ├── index.html
-├── overlay.html
 ├── src/
 │   ├── main.ts
 │   ├── settings.ts
@@ -117,7 +176,7 @@ ftorium/
 │   ├── periodic.ts
 │   ├── startpage.ts
 │   ├── welcome.ts
-│   ├── overlay.ts
+│   ├── i18n.ts
 │   └── style.css
 └── src-tauri/
     ├── src/
@@ -125,8 +184,8 @@ ftorium/
     │   ├── lib.rs
     │   ├── store.rs
     │   ├── blocker.rs
-    │   ├── hardening.rs
-    │   └── overlay.rs
+    │   ├── permissions.rs
+    │   └── favicon.rs
     ├── capabilities/default.json
     ├── build.rs
     ├── Cargo.toml
@@ -135,13 +194,10 @@ ftorium/
 
 - `src/` is a vanilla TypeScript interface served by Vite. It owns tabs, the address bar, settings, themes and history views.
 - `src-tauri/` is the Rust side: one webview per tab, navigation events, history and pinned storage, the ad blocker and WebKit hardening.
-- `overlay.html` is the small page shown in the overlay webview that floats above the site.
 
 ## Known limitations
 
-- The site permissions panel is interface only: choices are saved but not yet enforced on web pages.
-- Ad blocking uses WebKit content filters, so there are no scriptlets or anti-adblock countermeasures. Some ads (for example video ads on YouTube) are not blocked, and rules apply to pages opened after the lists have loaded.
-- The overlay page (`overlay.html`) is not part of the production bundle yet, so the permissions panel works in development builds only.
+- Ad blocking uses WebKit content filters, so there are no scriptlets or anti-adblock countermeasures. Some ads (for example video ads on YouTube) are not blocked, and open pages may need a reload after a rule change.
 - Keyboard shortcuts do not work while the focus is inside a web page.
 - Settings live in WebView storage, which differs between development and release builds.
 - No downloads manager, bookmarks beyond pinned pages, extensions or password manager yet.
@@ -151,7 +207,6 @@ ftorium/
 ## Roadmap
 
 - Downloads, global keyboard shortcuts and a smooth scrolling toggle.
-- Enforce site permissions through WebKit.
 - Move settings to files (or SQLite) and add import and export.
 - A WebExtensions-compatible layer: userscripts first, then content scripts and background pages.
 - Chrome theme import.
@@ -163,11 +218,9 @@ ftorium/
 
 - **Blank or gray window.** Some NVIDIA and Wayland setups need WebKitGTK environment flags. Try `WEBKIT_DISABLE_DMABUF_RENDERER=1 npm run tauri dev`, and also try without it, because on some systems it causes a gray window instead.
 - **No sound or video.** Install the GStreamer plugins listed above.
-- **Ad blocking does nothing.** Check that `~/.local/share/ftorium/adblock/rules.json` exists. Errors are printed to the terminal with the `adblock:` prefix.
+- **Ad blocking does nothing.** Save a test domain in Settings → AdBlock and reload the page. Check the local block list in the data directory above.
 
 ## Credits
 
 - [Tauri](https://tauri.app), [WebKitGTK](https://webkitgtk.org) and [Vite](https://vite.dev).
-- [adblock-rust](https://github.com/brave/adblock-rust) by Brave for filter parsing and conversion.
-- [EasyList and EasyPrivacy](https://easylist.to) filter lists, downloaded at runtime and not bundled.
 - Color palettes of Gruvbox, Kanagawa, Catppuccin, Nord, Tokyo Night, Dracula, Rosé Pine, Everforest and One Dark belong to their respective authors.

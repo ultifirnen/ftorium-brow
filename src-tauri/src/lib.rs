@@ -1,6 +1,7 @@
 mod blocker;
 mod favicon;
 mod history_log;
+mod passwords;
 mod permissions;
 mod store;
 use gtk::prelude::WidgetExt;
@@ -17,10 +18,12 @@ const TAB_PREFIX: &str = "tab-";
 use std::sync::atomic::{AtomicU32, Ordering};
 static ACTIVE_TAB: AtomicU32 = AtomicU32::new(0);
 static PANEL_WIDTH: AtomicU32 = AtomicU32::new(0);
+static PANEL_GENERATION: AtomicU32 = AtomicU32::new(0);
 
 #[tauri::command]
 fn site_panel(app: AppHandle, width: u32) {
     PANEL_WIDTH.store(width.min(320), Ordering::Relaxed);
+    PANEL_GENERATION.fetch_add(1, Ordering::Release);
     layout(&app);
 }
 
@@ -249,6 +252,10 @@ pub fn run() {
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
                 site_panel,
+                passwords::password_list,
+                passwords::password_save,
+                passwords::password_delete,
+                passwords::password_fill,
                 blocker::local_domains,
                 blocker::save_domains,
                 permissions::set_blocks,

@@ -5,6 +5,7 @@ import { mountHistory, recordSearch, recordVisit } from "./history";
 import { hostOf, isPinned, loadPins, renderPinned, togglePin } from "./pinned";
 import { applyAppearance, getSettings, motionEnabled, mountSettings, searchUrl } from "./settings";
 import { renderStart } from "./startpage";
+import { mountPasswords } from "./passwords";
 import { mountWelcome } from "./welcome";
 
 interface PageState {
@@ -194,6 +195,7 @@ function renderChrome(forceAddress = false): void {
 }
 
 function activate(id: number): void {
+  passwords.close();
   showPermissions(false);
   tabEls.get(activeId)?.classList.remove("active");
   activeId = id;
@@ -295,6 +297,7 @@ async function go(raw: string): Promise<void> {
     recordSearch(target.query);
   }
   const tab = activeTab();
+  passwords.close();
   showPermissions(false);
   tab.internal = null;
   if (tab.favicon && hostOf(tab.url) !== hostOf(target.url)) tab.favicon = undefined;
@@ -374,7 +377,10 @@ void listen<PageState>("page-state", (event) => {
     return;
   }
   if (!isWeb(state.url)) return;
-  if (tab.id === activeId && state.url !== tab.url) showPermissions(false);
+  if (tab.id === activeId && (state.url !== tab.url || (state.loading && !tab.loading))) {
+    passwords.close();
+    showPermissions(false);
+  }
   if (tab.favicon && new URL(state.url).origin !== new URL(tab.url).origin) tab.favicon = undefined;
   tab.url = state.url;
   tab.title = state.title;
@@ -479,7 +485,13 @@ try {
 }
 call("set_blocks", { blocks });
 
+const passwords = mountPasswords(activeTab, width => {
+  viewport.classList.toggle("permissions-open", width > 0);
+  call("site_panel", { width });
+}, () => showPermissions(false));
+
 function showPermissions(open: boolean): void {
+  if (open) passwords.close();
   if (!open && popover.hidden) return;
   popover.hidden = !open;
   siteBtn.setAttribute("aria-expanded", String(open));
@@ -529,6 +541,7 @@ address.addEventListener("keydown", (event) => {
 function runShortcut(code: string): boolean {
   switch (code) {
     case "KeyL":
+      passwords.close();
       showPermissions(false);
       address.focus();
       address.select();
@@ -552,7 +565,9 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "Escape") {
-    if (!popover.hidden) {
+    if (passwords.visible()) {
+      passwords.close();
+    } else if (!popover.hidden) {
       showPermissions(false);
     } else if (viewport.classList.contains("panel-open")) {
       setPanel(false);

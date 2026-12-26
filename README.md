@@ -25,6 +25,7 @@ One compact top row, no visual noise, themes borrowed from the periodic table, a
 - WebKit filters requests using the built-in domain list and your local list in Settings → AdBlock.
 - Only the main interface can invoke the custom Rust commands. Navigation is limited to HTTP, HTTPS and `about:blank`.
 - The site button highlights plain HTTP connections.
+- Password manager with a generator, multiple logins per site and user-triggered form filling. Open the key icon or Settings → Privacy → Manage passwords.
 
 **Look and feel**
 
@@ -47,12 +48,24 @@ npm run package:arch
 Сборка создаёт release-версию со встроенным интерфейсом и упаковывает её через `makepkg`. Запускайте сборку от обычного пользователя. Для установки используйте путь, который выведет скрипт. Для версии 0.1.0 команда выглядит так
 
 ```bash
-sudo pacman -U ./packages/ftorium-bin-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./packages/ftorium-bin-0.1.0-2-x86_64.pkg.tar.zst
 ```
 
 После установки запустите `ftorium` в терминале или откройте `rofi -show drun` и введите `ftorium`. Пакет добавляет команду `/usr/bin/ftorium`, запись `/usr/share/applications/ftorium.desktop` и значок в тему hicolor. Vite и Node.js для запуска не нужны. Браузер по умолчанию останется прежним.
 
 Если Rofi использует старый кэш приложений, однократно выполните `rofi -show drun -drun-reload-desktop-cache`. Чтобы удалить пакет, выполните `sudo pacman -R ftorium-bin`.
+
+## Менеджер паролей
+
+Нажмите на ключ рядом с историей или откройте «Настройки → Приватность → Управление паролями». Для работы нужна запущенная служба Secret Service в пользовательском сеансе Linux, например GNOME Keyring или KWallet с поддержкой Secret Service. Если служба недоступна, остальные функции браузера продолжат работать.
+
+1. Откройте страницу входа по HTTPS. Нажмите на ключ и выберите «Добавить». Проверьте сайт, укажите логин и пароль, затем нажмите «Сохранить». Для новой учётной записи можно сгенерировать пароль из 24 символов. Сохранение записи в браузере само по себе не меняет пароль на сайте.
+2. Чтобы войти, откройте форму входа и нажмите «Заполнить» у нужного логина. Проверьте адрес перед заполнением. Страница получит значения полей и сможет их прочитать. ftorium не нажимает кнопку входа.
+3. Для замены пароля выберите «Изменить». Удаление требует повторного нажатия. Панель закрывается по Esc, при смене вкладки или после двух минут бездействия.
+
+Кнопка заполнения появляется только для точного HTTPS-адреса сайта с тем же портом. Поддомены считаются разными сайтами. Поле пароля должно быть пустым и видимым. Встроенные фреймы, формы регистрации с `new-password`, отправка через GET и формы с адресом отправки на другом сайте не поддерживаются. Браузер не перехватывает ввод на сайтах и не предлагает автоматически сохранить пароль после входа.
+
+Логины, адреса и пароли хранятся вместе в секрете `ftorium — Passwords`. В [поисковые атрибуты libsecret](https://gnome.pages.gitlab.gnome.org/libsecret/method.Item.get_attributes.html) попадает только идентификатор профиля. У сборок разработки и выпуска разные профили. Для заполнения браузер передаёт данные в отдельный [мир скриптов WebKit](https://webkitgtk.org/reference/webkit2gtk/stable/method.WebView.call_async_javascript_function.html). Очистка истории не удаляет пароли.
 
 <a id="beta-test"></a>
 
@@ -66,7 +79,7 @@ sudo pacman -U ./packages/ftorium-bin-0.1.0-1-x86_64.pkg.tar.zst
 
 ```bash
 sudo pacman -Syu --needed git base-devel pkgconf curl wget file openssl \
-  gtk3 webkit2gtk-4.1 librsvg xdotool nodejs npm rust
+  gtk3 webkit2gtk-4.1 libsecret librsvg xdotool nodejs npm rust
 ```
 
 Если вы уже используете rustup, уберите пакет `rust` из команды и выполните `rustup update stable`. Для проверки воспроизведения видео и звука дополнительно установите плагины GStreamer.
@@ -80,7 +93,7 @@ sudo pacman -S --needed gst-plugins-base gst-plugins-good gst-plugins-bad gst-li
 ```bash
 sudo apt update
 sudo apt install git build-essential pkg-config curl wget file libssl-dev \
-  libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+  libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libayatana-appindicator3-dev \
   librsvg2-dev libxdo-dev
 ```
 
@@ -127,10 +140,11 @@ ls -l "${XDG_DATA_HOME:-$HOME/.local/share}/ftorium"
 
 ### 4. Проверьте сборку и тесты
 
-В корне проекта выполните обе команды. Первая проверяет TypeScript и собирает интерфейс, вторая запускает тесты Rust.
+В корне проекта проверьте сборку, заполнение форм и код Rust. Тест хранилища запускает libsecret в отдельном процессе с временным тестовым файлом.
 
 ```bash
 npm run build
+node tests/fill-login.test.mjs
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
@@ -145,7 +159,7 @@ npm run tauri build -- --no-bundle
 
 ## Build and run
 
-Install the [Linux prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/#linux), Git, Rust stable (1.92+), Node.js (22.12+) and npm. The setup guide above includes Arch Linux, Ubuntu and Debian commands.
+Install the [Linux prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/#linux), libsecret development headers, Git, Rust stable (1.92+), Node.js (22.12+) and npm. The setup guide above includes Arch Linux, Ubuntu and Debian commands.
 
 ```bash
 git clone https://github.com/ultifirnen/ftorium-brow.git
@@ -176,6 +190,7 @@ Ctrl shortcuts are handled in both the browser interface and page views. Esc app
 | Pinned pages | `~/.local/share/ftorium/pinned.json` |
 | Local block list | `~/.local/share/ftorium/blocked-domains.txt` |
 | Settings, custom themes and site blocks | WebView local storage |
+| Saved logins | Linux Secret Service via libsecret |
 
 History can be disabled in Settings, Privacy, and cleared from the history page.
 
@@ -188,6 +203,7 @@ ftorium-brow/
 │   ├── main.ts
 │   ├── settings.ts
 │   ├── history.ts
+│   ├── passwords.ts
 │   ├── pinned.ts
 │   ├── elements.ts
 │   ├── themes.ts
@@ -202,6 +218,9 @@ ftorium-brow/
     │   ├── main.rs
     │   ├── lib.rs
     │   ├── store.rs
+    │   ├── passwords.rs
+    │   ├── keyring.c
+    │   ├── fill-login.js
     │   ├── blocker.rs
     │   ├── permissions.rs
     │   └── favicon.rs
@@ -218,7 +237,7 @@ ftorium-brow/
 
 - Ad blocking uses WebKit content filters, so there are no scriptlets or anti-adblock countermeasures. Some ads (for example video ads on YouTube) are not blocked, and open pages may need a reload after a rule change.
 - Settings live in WebView storage, which differs between development and release builds.
-- No downloads manager, bookmarks beyond pinned pages, extensions or password manager yet.
+- No downloads manager, bookmarks beyond pinned pages or extensions yet.
 - Mouse wheel scrolling feels uneven with some high-resolution wheels. This is down to the wheel and compositor events, and a smooth scrolling toggle is planned.
 - Only Linux with WebKitGTK is supported.
 

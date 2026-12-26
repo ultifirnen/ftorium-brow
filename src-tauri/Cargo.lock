@@ -1001,7 +1001,10 @@ name = "ftorium"
 version = "0.1.0"
 dependencies = [
  "cairo-rs",
+ "cc",
  "gtk",
+ "javascriptcore-rs",
+ "pkg-config",
  "regex",
  "serde",
  "serde_json",

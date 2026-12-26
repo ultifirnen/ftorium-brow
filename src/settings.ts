@@ -204,6 +204,15 @@ const ROWS: Row[] = [
   },
   {
     category: "privacy",
+    label: "Passwords",
+    description: "Manage logins in the system keyring.",
+    control: {
+      kind: "button", label: "Manage passwords",
+      run: () => window.dispatchEvent(new Event("ftorium:passwords")),
+    },
+  },
+  {
+    category: "privacy",
     label: "Remember browsing history",
     description: "Save visited pages and searches to a text file on this computer.",
     control: { kind: "toggle", key: "saveHistory" },

@@ -1564,6 +1564,7 @@ kbd {
   -webkit-appearance: none;
 }
 
+#password-panel,
 #site-popover {
   position: fixed;
   inset: 44px auto 0 0;
@@ -1656,6 +1657,7 @@ kbd {
 .setup-elements:not([hidden]),
 .setup-presets:not([hidden]),
 .settings-main, .history-main, .select-menu:not([hidden]),
+#password-panel:not([hidden]),
 #site-popover:not([hidden]) {
   animation: view-in 160ms var(--ease-out);
 }
@@ -1665,3 +1667,28 @@ kbd {
 .action-btn, .icon-btn, .choice, .nav-item, .home-index button {
   transition: background-color 160ms, color 160ms, border-color 160ms, box-shadow 160ms;
 }
+
+#password-panel {
+  top: 44px;
+  overflow-wrap: anywhere;
+  padding: 16px;
+}
+
+.vault-head, .vault-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vault-head { justify-content: space-between; }
+.vault-head h2 { font-size: 18px; letter-spacing: -0.02em; }
+.vault-actions { margin-top: 12px; }
+.vault-actions .action-btn { flex: none; padding-inline: 8px; }
+.vault-body .text-input { width: 100%; min-width: 0; }
+.vault-body .text-input[readonly] { color: var(--muted); }
+.vault-form label { display: block; margin-top: 12px; }
+.vault-form input { display: block; margin-top: 4px; }
+.vault-list { margin-top: 16px; }
+.vault-row { padding-block: 12px; border-top: 1px solid var(--border); }
+.vault-site { font: 12px var(--mono); color: var(--muted); margin-bottom: 4px; }
+.vault-status:not(:empty) { margin-top: 12px; line-height: 1.5; }

@@ -1,10 +1,12 @@
 pkgname=ftorium-bin
 pkgver=@VERSION@
-pkgrel=1
+pkgrel=2
 pkgdesc='Lightweight WebKitGTK browser with element-based themes'
 arch=('x86_64')
 url='https://github.com/ultifirnen/ftorium-brow'
-depends=('cairo' 'dbus' 'gdk-pixbuf2' 'glib2' 'glibc' 'gtk3' 'libgcc' 'librsvg' 'libsoup3' 'webkit2gtk-4.1')
+depends=('cairo' 'dbus' 'gdk-pixbuf2' 'glib2' 'glibc' 'gtk3' 'libgcc' 'libsecret' 'librsvg' 'libsoup3' 'webkit2gtk-4.1')
+optdepends=('gnome-keyring: Secret Service for saved passwords'
+            'kwallet: Alternative Secret Service provider for saved passwords')
 provides=("ftorium=$pkgver")
 conflicts=('ftorium')
 options=('!strip' '!debug')

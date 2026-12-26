@@ -94,8 +94,13 @@
 
       <main id="viewport" data-view="home">
         <section class="home">
-          <h1 class="logo">ftorium</h1>
-          <button class="element" id="element-tile" aria-label="Fluorine">
+          <div class="home-index">
+            <h1 class="logo">ftorium</h1>
+            <button data-shortcut="KeyL"><span>Search or enter address</span><kbd>Ctrl L</kbd></button>
+            <button data-shortcut="KeyH"><span>History</span><kbd>Ctrl H</kbd></button>
+            <button data-shortcut="Comma"><span>Settings</span><kbd>Ctrl ,</kbd></button>
+          </div>
+          <button class="element" id="element-tile" aria-expanded="false" aria-controls="element-panel" aria-label="Fluorine">
             <span class="el-number">9</span>
             <span class="el-symbol">F</span>
             <div class="el-info">

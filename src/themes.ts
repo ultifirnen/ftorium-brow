@@ -130,29 +130,51 @@ export const BUILTIN: NamedTheme[] = [
   theme("one-dark", "One Dark", ["#21252b", "#282c34", "#2c313a", "#3e4451", "#4b5263", "#abb2bf", "#7f848e", "#61afef"]),
 ];
 
-function elementColors(mode: Mode, elementNumber: number): Colors {
-  const h = Math.round(hueOf(getElement(elementNumber)));
-  if (mode === "dark") {
+function luminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map(channel => {
+    const v = channel / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// The raised surface is the least contrasting background for accent text.
+function readableAccent(hue: number, saturation: number, raised: string, dark: boolean): string {
+  const base = luminance(raised) + 0.05;
+  for (let l = dark ? 62 : 38; l > 0 && l < 100; l += dark ? 2 : -2) {
+    const color = hslToHex(hue, saturation, l);
+    const ratio = (luminance(color) + 0.05) / base;
+    if ((dark ? ratio : 1 / ratio) >= 4.5) return color;
+  }
+  return dark ? "#ffffff" : "#000000";
+}
+
+export function elementColors(mode: Mode, elementNumber: number): Colors {
+  if (mode === "dark" && elementNumber === 9) {
     return {
-      bg: hslToHex(h, 10, 8),
-      surface: hslToHex(h, 10, 11),
-      raised: hslToHex(h, 10, 15),
-      border: hslToHex(h, 9, 19),
-      focus: hslToHex(h, 11, 34),
-      text: hslToHex(h, 12, 87),
-      muted: hslToHex(h, 6, 56),
-      accent: hslToHex(h, 66, 64),
+      bg: "#151819", surface: "#1d2123", raised: "#282e30", border: "#353b3d",
+      focus: "#637170", text: "#e5e9e8", muted: "#99a6a6", accent: "#91cdb9",
     };
   }
+  const element = getElement(elementNumber);
+  const { col, period, number, symbol } = element;
+  const dark = mode === "dark";
+  const hue = hueOf(element);
+  // Alternate warm/cool undertones and depth along each row of the table.
+  const undertone = (hue + [-44, 0, 32, 154][(col + period) % 4] + 360) % 360;
+  const tint = 8 + (number * 11) % 19;
+  const depth = (col * 3 + period) % 5;
+  const saturation = symbol === "Ag" || symbol === "C" ? 22 : 52 + (number * 13) % 37;
+  const raised = hslToHex(undertone, tint - 3, dark ? 15 + depth : 92 - depth);
   return {
-    bg: hslToHex(h, 18, 95),
-    surface: hslToHex(h, 20, 98),
-    raised: hslToHex(h, 14, 90),
-    border: hslToHex(h, 12, 83),
-    focus: hslToHex(h, 14, 62),
-    text: hslToHex(h, 20, 12),
-    muted: hslToHex(h, 8, 40),
-    accent: hslToHex(h, 62, 34),
+    bg: hslToHex(undertone, tint, dark ? 6 + depth : 97 - depth),
+    surface: hslToHex(undertone, tint + 2, dark ? 10 + depth : 99 - depth / 2),
+    raised,
+    border: hslToHex(undertone, tint - 4, dark ? 23 + depth : 82 - depth),
+    focus: hslToHex(hue, tint + 8, dark ? 46 : 54),
+    text: hslToHex(undertone, tint, dark ? 91 : 12),
+    muted: hslToHex(undertone, 8, dark ? 68 : 34),
+    accent: readableAccent(hue, saturation, raised, dark),
   };
 }
 

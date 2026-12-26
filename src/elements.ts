@@ -314,9 +314,16 @@ export function getElement(number: number): ChemElement {
   return ELEMENTS[number - 1] ?? ELEMENTS[8];
 }
 
+// Keep recognizable material colors even for elements in the same family.
+const MATERIAL_HUES: Record<string, number> = {
+  C: 220, O: 198, F: 160, Ne: 14, S: 51, Cl: 95,
+  Fe: 208, Co: 229, Cu: 23, Ag: 202, I: 268, Au: 43,
+};
+
 export function hueOf(element: ChemElement): number {
-  const shift = (((element.number * 53) % 21) - 10) * 0.8;
-  return (CATEGORY_HUE[element.category] + shift + 360) % 360;
+  const { symbol, category, col, period } = element;
+  const offset = (col * 37 + period * 61) % 97 - 48;
+  return MATERIAL_HUES[symbol] ?? (CATEGORY_HUE[category] + offset + 360) % 360;
 }
 
 const namesRu = `Водород Гелий Литий Бериллий Бор Углерод Азот Кислород Фтор Неон

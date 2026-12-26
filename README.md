@@ -15,7 +15,7 @@ One compact top row, no visual noise, themes borrowed from the periodic table, a
 - Compact single-row interface: back, forward, reload, address bar, tabs, pinned pages and actions share one line.
 - Tabs with open and close animations. Each tab is its own WebKitGTK webview. Middle click closes a tab.
 - Smart address bar: type a URL or a search query. Local addresses such as `localhost:3000` and IPs open over `http`, domains over `https`, anything else is searched.
-- Search engines: DuckDuckGo (default), Google, Bing, Brave Search, Ecosia, Startpage, Yandex, or your own URL template with `%s`.
+- Search engines: DuckDuckGo (default), Google, Brave Search, Ecosia, Startpage, or your own URL template with `%s`.
 - Pinned pages: pin the current page with one click and it appears next to the address bar. Click opens it, middle click opens it in a new tab, right click unpins.
 - History page with search, grouping by day, per-entry removal and a two-step "clear all". Visited pages and searches are stored in plain text files.
 - The site permissions sidebar lets you ask or block camera, microphone, location and notification requests. Pop-ups are blocked.
@@ -32,8 +32,27 @@ One compact top row, no visual noise, themes borrowed from the periodic table, a
 - 13 named themes: Gruvbox Dark and Light, Kanagawa Wave and Dragon, Catppuccin Mocha and Latte, Nord, Tokyo Night, Dracula, Rosé Pine and Rosé Pine Dawn, Everforest, One Dark.
 - Custom theme editor: set every part of the interface (page background, toolbar, active tab, borders, text, accent and more) with HSL sliders or hex codes and see the result live.
 - Start page with the tile of the selected element and a sliding information panel.
-- First-run setup in English or Russian with a review step.
+- First-run setup in English or Russian with live previews of named themes and element palettes, followed by a review step.
 - Firefox-style settings page with search: General, Search, Appearance, Privacy and AdBlock.
+
+## Установка ftorium-bin на Arch Linux
+
+Готовый пакет для x86_64 можно установить через pacman. Если вы собираете его из исходников, сначала установите [зависимости для Arch Linux](#beta-test) и `desktop-file-utils`, затем выполните в корне проекта
+
+```bash
+npm ci
+npm run package:arch
+```
+
+Сборка создаёт release-версию со встроенным интерфейсом и упаковывает её через `makepkg`. Запускайте сборку от обычного пользователя. Для установки используйте путь, который выведет скрипт. Для версии 0.1.0 команда выглядит так
+
+```bash
+sudo pacman -U ./packages/ftorium-bin-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+После установки запустите `ftorium` в терминале или откройте `rofi -show drun` и введите `ftorium`. Пакет добавляет команду `/usr/bin/ftorium`, запись `/usr/share/applications/ftorium.desktop` и значок в тему hicolor. Vite и Node.js для запуска не нужны. Браузер по умолчанию останется прежним.
+
+Если Rofi использует старый кэш приложений, однократно выполните `rofi -show drun -drun-reload-desktop-cache`. Чтобы удалить пакет, выполните `sudo pacman -R ftorium-bin`.
 
 <a id="beta-test"></a>
 
@@ -137,7 +156,7 @@ npm run tauri dev
 
 ## Keyboard shortcuts
 
-These work while the focus is in the browser interface (not inside a web page yet).
+Ctrl shortcuts are handled in both the browser interface and page views. Esc applies to the browser interface.
 
 | Shortcut | Action |
 | --- | --- |
@@ -198,7 +217,6 @@ ftorium-brow/
 ## Known limitations
 
 - Ad blocking uses WebKit content filters, so there are no scriptlets or anti-adblock countermeasures. Some ads (for example video ads on YouTube) are not blocked, and open pages may need a reload after a rule change.
-- Keyboard shortcuts do not work while the focus is inside a web page.
 - Settings live in WebView storage, which differs between development and release builds.
 - No downloads manager, bookmarks beyond pinned pages, extensions or password manager yet.
 - Mouse wheel scrolling feels uneven with some high-resolution wheels. This is down to the wheel and compositor events, and a smooth scrolling toggle is planned.
@@ -206,7 +224,7 @@ ftorium-brow/
 
 ## Roadmap
 
-- Downloads, global keyboard shortcuts and a smooth scrolling toggle.
+- Downloads and a smooth scrolling toggle.
 - Move settings to files (or SQLite) and add import and export.
 - A WebExtensions-compatible layer: userscripts first, then content scripts and background pages.
 - Chrome theme import.

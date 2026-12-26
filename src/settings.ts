@@ -52,11 +52,9 @@ const CHEVRON = '<svg viewBox="0 0 12 12"><path d="m3 4.5 3 3 3-3" /></svg>';
 export const ENGINES: Record<string, { name: string; url: string }> = {
   duckduckgo: { name: "DuckDuckGo", url: "https://duckduckgo.com/?q=%s" },
   google: { name: "Google", url: "https://www.google.com/search?q=%s" },
-  bing: { name: "Bing", url: "https://www.bing.com/search?q=%s" },
   brave: { name: "Brave Search", url: "https://search.brave.com/search?q=%s" },
   ecosia: { name: "Ecosia", url: "https://www.ecosia.org/search?q=%s" },
   startpage: { name: "Startpage", url: "https://www.startpage.com/do/search?q=%s" },
-  yandex: { name: "Yandex", url: "https://yandex.com/search/?text=%s" },
 };
 
 const DEFAULTS: Settings = {
@@ -188,7 +186,7 @@ const ROWS: Row[] = [
   {
     category: "appearance",
     label: "Element theme",
-    description: "Pick an element. Its family sets the accent color and tints the whole interface.",
+    description: "Each element has its own accent, background and surface colors.",
     control: { kind: "periodic", key: "themeElement" },
     visible: (s) => s.themeId === "element",
   },
@@ -201,7 +199,7 @@ const ROWS: Row[] = [
   {
     category: "appearance",
     label: "Animations",
-    description: "Tab and panel transitions.",
+    description: "Transitions for tabs, panels, themes and setup steps.",
     control: { kind: "toggle", key: "animations" },
   },
   {
@@ -308,12 +306,22 @@ export function getSettings(): Settings {
   return current;
 }
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+export function motionEnabled(): boolean {
+  return current.animations && !reducedMotion.matches;
+}
+
+reducedMotion.addEventListener("change", () => {
+  document.documentElement.dataset.motion = motionEnabled() ? "full" : "reduced";
+});
+
 export function applyAppearance(): void {
   const root = document.documentElement;
   const changed = root.lang !== current.language;
   root.lang = current.language;
   if (changed) window.dispatchEvent(new Event("ftorium:language"));
-  root.dataset.motion = current.animations ? "full" : "reduced";
+  root.dataset.motion = motionEnabled() ? "full" : "reduced";
   applyTheme(current);
   window.dispatchEvent(new CustomEvent("ftorium:settings"));
 }
@@ -417,6 +425,9 @@ export function mountSettings(root: HTMLElement): void {
   const main = document.createElement("div");
   main.className = "settings-main";
 
+  const heading = document.createElement("h1");
+  heading.className = "page-heading";
+  heading.textContent = t("Settings");
   const find = document.createElement("input");
   find.className = "text-input settings-find";
   find.type = "text";
@@ -425,7 +436,7 @@ export function mountSettings(root: HTMLElement): void {
 
   const content = document.createElement("div");
 
-  main.append(find, content);
+  main.append(heading, find, content);
   body.append(main);
   root.append(nav, body);
 
@@ -525,7 +536,7 @@ export function mountSettings(root: HTMLElement): void {
   }
 
   function periodic(control: Extract<Control, { kind: "periodic" }>): HTMLElement {
-    return buildPeriodic(Number(current[control.key]), (number) => choose(control.key, number));
+    return buildPeriodic(Number(current[control.key]), current.theme, (number) => choose(control.key, number));
   }
 
   function buildControl(control: Control): HTMLElement {
@@ -585,6 +596,7 @@ export function mountSettings(root: HTMLElement): void {
   }
 
   function render(): void {
+    heading.textContent = t("Settings");
     find.placeholder = t("Find in Settings");
     const query = find.value.trim().toLowerCase();
 

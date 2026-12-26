@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { mountHistory, recordSearch, recordVisit } from "./history";
 import { hostOf, isPinned, loadPins, renderPinned, togglePin } from "./pinned";
-import { applyAppearance, getSettings, mountSettings, searchUrl } from "./settings";
+import { applyAppearance, getSettings, motionEnabled, mountSettings, searchUrl } from "./settings";
 import { renderStart } from "./startpage";
 import { mountWelcome } from "./welcome";
 
@@ -204,7 +204,7 @@ function activate(id: number): void {
 }
 
 function removeTabElement(el: HTMLElement): void {
-  if (!getSettings().animations) {
+  if (!motionEnabled()) {
     el.remove();
     return;
   }
@@ -215,6 +215,13 @@ function removeTabElement(el: HTMLElement): void {
     return;
   }
 
+  // Keep the scroll position under user control when the tab strip overflows.
+  const neighbors = tabsEl.scrollWidth > tabsEl.clientWidth
+    ? []
+    : Array.from(tabEls.values())
+        .filter(tab => tab !== el)
+        .map(tab => ({ tab, left: tab.offsetLeft }));
+
   // Free the slot immediately. Only the fading image stays at the old position.
   el.inert = true;
   el.classList.add("tab-exit");
@@ -223,6 +230,13 @@ function removeTabElement(el: HTMLElement): void {
   el.style.width = `${rect.width}px`;
   el.style.clipPath = `inset(0 ${Math.max(0, rect.right - strip.right)}px 0 ${Math.max(0, strip.left - rect.left)}px)`;
   document.body.append(el);
+  const shifts = neighbors.map(({ tab, left }) => ({ tab, dx: left - tab.offsetLeft }));
+  for (const { tab, dx } of shifts) {
+    if (Math.abs(dx) < 1) continue;
+    tab.animate([{ translate: `${dx}px` }, { translate: "0px" }], {
+      duration: 180, easing: "cubic-bezier(0.2, 0.75, 0.25, 1)",
+    });
+  }
   const cleanup = (event: AnimationEvent) => {
     if (event.animationName === "tab-exit") el.remove();
   };
@@ -346,6 +360,7 @@ function refreshPins(): void {
 function setPanel(open: boolean): void {
   viewport.classList.toggle("panel-open", open);
   elementTile.classList.toggle("active", open);
+  elementTile.setAttribute("aria-expanded", String(open));
   panel.setAttribute("aria-hidden", String(!open));
   if (open) {
     showPermissions(false);
@@ -511,32 +526,29 @@ address.addEventListener("keydown", (event) => {
   }
 });
 
+function runShortcut(code: string): boolean {
+  switch (code) {
+    case "KeyL":
+      showPermissions(false);
+      address.focus();
+      address.select();
+      break;
+    case "KeyT": newTab(); break;
+    case "KeyW": closeTab(activeId); break;
+    case "KeyH": openInternal("history"); break;
+    case "Comma": openInternal("settings"); break;
+    default: return false;
+  }
+  return true;
+}
+
+void listen<[number, string]>("browser-shortcut", ({ payload: [id, code] }) => {
+  if (id === activeId) runShortcut(code);
+});
+
 window.addEventListener("keydown", (event) => {
-  if (event.ctrlKey && (event.code === "KeyL" || event.key.toLowerCase() === "l")) {
+  if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && runShortcut(event.code)) {
     event.preventDefault();
-    showPermissions(false);
-    address.focus();
-    address.select();
-    return;
-  }
-  if (event.ctrlKey && (event.code === "KeyT" || event.key.toLowerCase() === "t")) {
-    event.preventDefault();
-    newTab();
-    return;
-  }
-  if (event.ctrlKey && (event.code === "KeyW" || event.key.toLowerCase() === "w")) {
-    event.preventDefault();
-    closeTab(activeId);
-    return;
-  }
-  if (event.ctrlKey && (event.code === "KeyH" || event.key.toLowerCase() === "h")) {
-    event.preventDefault();
-    openInternal("history");
-    return;
-  }
-  if (event.ctrlKey && (event.code === "Comma" || event.key === ",")) {
-    event.preventDefault();
-    openInternal("settings");
     return;
   }
   if (event.key === "Escape") {
@@ -555,7 +567,13 @@ const labels = Array.from(document.querySelectorAll<HTMLElement>("[aria-label]")
   el => ({ el, key: el.getAttribute("aria-label")! }));
 const permissionLabels = Array.from(popover.querySelectorAll(".perm, .perm span, .perm button"),
   el => ({ node: el.firstChild!, key: el.firstChild!.textContent!.trim() }));
+const homeActions = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-shortcut]"), button => {
+  const label = button.querySelector("span")!;
+  button.addEventListener("click", () => runShortcut(button.dataset.shortcut!));
+  return { label, key: label.textContent! };
+});
 function translateChrome(): void {
+  for (const { label, key } of homeActions) label.textContent = t(key);
   for (const { el, key } of labels) el.setAttribute("aria-label", t(key));
   for (const { node, key } of permissionLabels) node.textContent = t(key);
   address.placeholder = t("Search or enter address");

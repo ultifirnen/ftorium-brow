@@ -2,7 +2,14 @@ import { elementName, getElement } from "./elements";
 import { language, languages, t } from "./i18n";
 import { buildPeriodic } from "./periodic";
 import { ENGINES, getSettings, updateSettings } from "./settings";
-import { findTheme } from "./themes";
+import { BUILTIN, findTheme } from "./themes";
+import { previewColors, themeSwatches } from "./themeui";
+
+function selectedTheme(): string {
+  const s = getSettings();
+  return findTheme(s.themeId)?.name ??
+    `${elementName(getElement(s.themeElement))} · ${t(s.theme === "dark" ? "Dark" : "Light")}`;
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = "") {
   const el = document.createElement(tag);
@@ -35,9 +42,10 @@ export function mountWelcome(root: HTMLElement, finish: () => void): void {
   }
 
   function go(index: number): void {
+    const direction = Math.sign(index - step);
     step = index;
     reached = Math.max(reached, step);
-    render();
+    render(direction);
     card.querySelector<HTMLElement>("h1,h2")?.focus({ preventScroll: true });
   }
 
@@ -83,28 +91,81 @@ export function mountWelcome(root: HTMLElement, finish: () => void): void {
     return body;
   }
 
+  let showElements = false;
+
   function look(): HTMLElement {
-    const body = section(t("Appearance"), local("Выберите режим и элемент. Цвета изменятся сразу.",
-      "Choose a mode and an element to preview your colors."));
+    const body = section(t("Appearance"), local("Выберите тему или создайте палитру по элементу. Изменения видны сразу.",
+      "Pick a theme or an element to preview its palette."));
+    const toolbar = node("div", "setup-theme-bar");
+    const groups = node("div", "seg large");
+    const current = node("output", "setup-current");
+    const presets = node("div", "setup-presets");
+    const elements = node("div", "setup-elements");
     const modes = node("div", "seg large");
-    const settings = getSettings();
+
+    function toggle(button: HTMLButtonElement, active: boolean): void {
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+
+    function sync(): void {
+      const s = getSettings();
+      current.textContent = selectedTheme();
+      if (s.themeId !== "element") {
+        elements.querySelector('.pcell[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+      }
+      presets.hidden = showElements;
+      elements.hidden = !showElements;
+      toggle(named, !showElements);
+      toggle(periodic, showElements);
+      presets.querySelectorAll("button").forEach(button => toggle(button, button.value === s.themeId));
+      modes.querySelectorAll("button").forEach(button => toggle(button, s.themeId === "element" && button.value === s.theme));
+    }
+
+    const named = node("button", "", local("Готовые темы", "Presets"));
+    named.onclick = () => {
+      showElements = false;
+      sync();
+    };
+    const periodic = node("button", "", t("Elements"));
+    periodic.onclick = () => {
+      showElements = true;
+      sync();
+    };
+    groups.append(named, periodic);
+    toolbar.append(groups, current);
+
+    for (const item of BUILTIN) {
+      const button = node("button", "setup-preset");
+      button.value = item.id;
+      button.append(themeSwatches(previewColors(item.colors)), node("span", "", item.name));
+      button.onclick = () => {
+        updateSettings({ themeId: item.id });
+        sync();
+      };
+      presets.append(button);
+    }
+
     for (const [value, key] of [["dark", "Dark"], ["light", "Light"]]) {
       const button = node("button", "", t(key));
-      const selected = settings.themeId === "element" && settings.theme === value;
-      button.classList.toggle("active", selected);
-      button.setAttribute("aria-pressed", String(selected));
+      button.value = value;
       button.onclick = () => {
         updateSettings({ theme: value, themeId: "element" });
-        render();
-        card.querySelector<HTMLButtonElement>(".seg .active")?.focus();
+        elements.querySelector(".periodic")?.replaceWith(table());
+        sync();
       };
       modes.append(button);
     }
-    body.append(modes, buildPeriodic(settings.themeElement, number => {
-      updateSettings({ themeElement: number, themeId: "element" });
-      render();
-      card.querySelector<HTMLButtonElement>(".pcell.active")?.focus();
-    }));
+    function table(): HTMLElement {
+      const s = getSettings();
+      return buildPeriodic(s.themeElement, s.theme, number => {
+        updateSettings({ themeElement: number, themeId: "element" });
+        sync();
+      });
+    }
+    elements.append(modes, table());
+    body.append(toolbar, presets, elements);
+    sync();
     return body;
   }
 
@@ -129,7 +190,7 @@ export function mountWelcome(root: HTMLElement, finish: () => void): void {
     const list = node("div", "settings-card");
     for (const [key, title, hint] of [
       ["saveHistory", "Remember browsing history", "Save visited pages and searches to a text file on this computer."],
-      ["animations", "Animations", "Tab and panel transitions."],
+      ["animations", "Animations", "Transitions for tabs, panels, themes and setup steps."],
     ] as const) {
       const row = node("div", "row");
       const text = node("div", "row-text");
@@ -154,8 +215,7 @@ export function mountWelcome(root: HTMLElement, finish: () => void): void {
       local("Нажмите на строку, чтобы изменить выбор. Позже откройте настройки через значок шестерёнки.",
         "Select a row to edit it. Use the gear icon to open Settings later."));
     const s = getSettings();
-    const theme = findTheme(s.themeId)?.name ??
-      `${elementName(getElement(s.themeElement))} · ${t(s.theme === "dark" ? "Dark" : "Light")}`;
+    const theme = selectedTheme();
     const list = node("div", "settings-card");
     const state = (on: boolean) => on ? local("Вкл.", "On") : local("Выкл.", "Off");
     for (const [label, value, index] of [
@@ -195,15 +255,17 @@ export function mountWelcome(root: HTMLElement, finish: () => void): void {
     return bar;
   }
 
-  function render(): void {
+  function render(direction = 0): void {
     const body = steps[step]();
+    if (direction) body.classList.add(direction > 0 ? "step-next" : "step-back");
     body.querySelector("h1,h2")!.setAttribute("tabindex", "-1");
     card.replaceChildren(progress(), body, actions());
   }
 
-  window.addEventListener("ftorium:language", render);
+  window.addEventListener("ftorium:language", () => render());
   window.addEventListener("ftorium:welcome", () => {
     reached = 0;
+    showElements = false;
     go(0);
   });
   render();

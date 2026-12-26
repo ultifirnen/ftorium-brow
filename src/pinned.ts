@@ -26,14 +26,6 @@ export function hostOf(url: string): string {
   }
 }
 
-function hueOf(text: string): number {
-  let hash = 0;
-  for (const char of text) {
-    hash = (hash * 31 + char.charCodeAt(0)) % 360;
-  }
-  return hash;
-}
-
 function initialOf(pin: Pin): string {
   const letter = hostOf(pin.url).replace(/^www\./, "").charAt(0).toUpperCase();
   return letter === "" ? "?" : letter;
@@ -73,7 +65,6 @@ export function renderPinned(root: HTMLElement, handlers: PinnedHandlers): void 
       const chip = document.createElement("button");
       chip.className = "chip";
       chip.title = `${pin.title}\n${pin.url}\n${t("Right-click to unpin")}`;
-      chip.style.setProperty("--h", String(hueOf(hostOf(pin.url))));
       chip.setAttribute("aria-label", pin.title || hostOf(pin.url));
       const icon = handlers.icon(pin.url);
       if (icon) {

@@ -55,6 +55,20 @@ function node(tag: string, className: string, text = ""): HTMLElement {
   return el;
 }
 
+export function themeSwatches(swatches: string[]): HTMLElement {
+  const strip = node("span", "theme-swatches");
+  for (const color of swatches) {
+    const dot = node("span", "theme-dot");
+    dot.style.background = color;
+    strip.append(dot);
+  }
+  return strip;
+}
+
+export function previewColors(c: Colors): string[] {
+  return [c.bg, c.surface, c.raised, c.accent];
+}
+
 function card(
   id: string,
   name: string,
@@ -66,12 +80,8 @@ function card(
   const wrap = node("div", active ? "theme-card active" : "theme-card");
 
   const pick = node("button", "theme-pick");
-  const strip = node("span", "theme-swatches");
-  for (const color of swatches) {
-    const dot = node("span", "theme-dot");
-    dot.style.background = color;
-    strip.append(dot);
-  }
+  pick.setAttribute("aria-pressed", String(active));
+  const strip = themeSwatches(swatches);
   pick.append(strip, node("span", "theme-name", name));
   pick.addEventListener("click", () => handlers.select(id));
   wrap.append(pick);
@@ -116,9 +126,8 @@ export function buildGallery(activeId: string, handlers: ThemeHandlers): HTMLEle
   const grid = node("div", "theme-grid");
   grid.append(card("element", t("Elements"), ELEMENT_SWATCH, activeId === "element", handlers, null));
   for (const item of allThemes()) {
-    const c = item.colors;
     grid.append(
-      card(item.id, item.name, [c.bg, c.surface, c.raised, c.accent], activeId === item.id, handlers, item.custom ? item : null),
+      card(item.id, item.name, previewColors(item.colors), activeId === item.id, handlers, item.custom ? item : null),
     );
   }
   return grid;

@@ -35,11 +35,11 @@ const MAX_ROWS = 500;
 const DAY = 86400000;
 
 export function recordVisit(url: string, title: string): void {
-  invoke("history_add", { url, title }).catch(console.error);
+  invoke("history_add", { url, title }).catch(reportError);
 }
 
 export function recordSearch(query: string): void {
-  invoke("search_add", { query }).catch(console.error);
+  invoke("search_add", { query }).catch(reportError);
 }
 
 function dayStart(time: number): number {
@@ -75,14 +75,14 @@ function entryRow(item: Item): HTMLElement {
   stamp.className = "entry-time";
   stamp.textContent = clock(item.time);
 
-  const body = document.createElement("div");
+  const body = document.createElement("button");
   body.className = "entry-main";
-  const title = document.createElement("div");
+  const title = document.createElement("span");
   title.className = "entry-title";
   title.textContent = item.primary;
   body.append(title);
   if (item.secondary !== "") {
-    const sub = document.createElement("div");
+    const sub = document.createElement("span");
     sub.className = "entry-url";
     sub.textContent = item.secondary;
     body.append(sub);
@@ -124,6 +124,9 @@ export function mountHistory(root: HTMLElement, handlers: HistoryHandlers): () =
   const head = document.createElement("div");
   head.className = "history-head";
 
+  const heading = document.createElement("h1");
+  heading.className = "page-heading";
+  heading.textContent = t("History");
   const find = document.createElement("input");
   find.className = "text-input settings-find";
   find.type = "text";
@@ -145,14 +148,28 @@ export function mountHistory(root: HTMLElement, handlers: HistoryHandlers): () =
   head.append(find, seg, clear);
 
   const list = document.createElement("div");
-  main.append(head, list);
+  const errorMessage = document.createElement("p");
+  errorMessage.className = "settings-empty";
+  errorMessage.setAttribute("role", "alert");
+  errorMessage.hidden = true;
+  main.append(heading, head, errorMessage, list);
+
+  function reportError(error: unknown): void {
+    console.error(error);
+    errorMessage.hidden = false;
+    errorMessage.textContent = language() === "ru"
+      ? "Не удалось прочитать или обновить историю."
+      : "Could not read or update history.";
+  }
   root.append(main);
 
   async function refresh(): Promise<void> {
     try {
       data = await invoke<HistoryData>("history_load");
+      errorMessage.hidden = true;
     } catch (error) {
-      console.error(error);
+      reportError(error);
+      return;
     }
     render();
   }
@@ -165,7 +182,8 @@ export function mountHistory(root: HTMLElement, handlers: HistoryHandlers): () =
         secondary: visit.url,
         open: (newTab: boolean) => handlers.open(visit.url, newTab),
         remove: () => {
-          invoke("history_remove", { url: visit.url }).then(refresh).catch(console.error);
+          invoke("history_remove", { time: visit.time, url: visit.url, title: visit.title })
+            .then(refresh).catch(reportError);
         },
       }));
     }
@@ -236,10 +254,11 @@ export function mountHistory(root: HTMLElement, handlers: HistoryHandlers): () =
     }
     window.clearTimeout(armTimer);
     disarm();
-    invoke("history_clear").then(refresh).catch(console.error);
+    invoke("history_clear").then(refresh).catch(reportError);
   });
 
   window.addEventListener("ftorium:language", () => {
+    heading.textContent = t("History");
     find.placeholder = t("Search history");
     pagesBtn.textContent = t("Pages");
     searchesBtn.textContent = t("Searches");

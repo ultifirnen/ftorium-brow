@@ -1,0 +1,17 @@
+pkgname=ftorium-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Lightweight WebKitGTK browser with element-based themes'
+arch=('x86_64')
+url='https://github.com/ultifirnen/ftorium-brow'
+depends=('cairo' 'dbus' 'gdk-pixbuf2' 'glib2' 'glibc' 'gtk3' 'libgcc' 'librsvg' 'libsoup3' 'webkit2gtk-4.1')
+provides=("ftorium=$pkgver")
+conflicts=('ftorium')
+options=('!strip' '!debug')
+source=('ftorium' 'ftorium.desktop' 'ftorium.svg')
+
+package() {
+    install -Dm755 ftorium "$pkgdir/usr/bin/ftorium"
+    install -Dm644 ftorium.desktop "$pkgdir/usr/share/applications/ftorium.desktop"
+    install -Dm644 ftorium.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/ftorium.svg"
+}

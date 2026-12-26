@@ -1,7 +1,8 @@
 import { t } from "./i18n";
-import { elementName, CATEGORY_LABEL, ELEMENTS, hueOf } from "./elements";
+import { elementName, CATEGORY_LABEL, ELEMENTS } from "./elements";
+import { elementColors, type Mode } from "./themes";
 
-export function buildPeriodic(selected: number, onSelect: (number: number) => void): HTMLElement {
+export function buildPeriodic(selected: number, mode: Mode, onSelect: (number: number) => void): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "periodic";
 
@@ -21,10 +22,10 @@ export function buildPeriodic(selected: number, onSelect: (number: number) => vo
   for (const element of ELEMENTS) {
     const cell = document.createElement("button");
     cell.className = "pcell";
-    cell.classList.toggle("active", element.number === selected);
+    cell.setAttribute("aria-pressed", String(element.number === selected));
     cell.style.gridRow = String(element.row);
     cell.style.gridColumn = String(element.col);
-    cell.style.setProperty("--ch", String(Math.round(hueOf(element))));
+    cell.style.setProperty("--sample", elementColors(mode, element.number).accent);
     cell.title = elementName(element);
 
     const number = document.createElement("span");
@@ -37,7 +38,14 @@ export function buildPeriodic(selected: number, onSelect: (number: number) => vo
 
     cell.append(number, symbol);
     cell.addEventListener("mouseenter", () => describe(element.number));
-    cell.addEventListener("click", () => onSelect(element.number));
+    cell.addEventListener("focus", () => describe(element.number));
+    cell.addEventListener("click", () => {
+      grid.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+      cell.setAttribute("aria-pressed", "true");
+      selected = element.number;
+      describe(selected);
+      onSelect(selected);
+    });
     grid.append(cell);
   }
 

@@ -1,5 +1,5 @@
 {
-  "name": "aer-browser",
+  "name": "ftorium",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "package:arch": "npm run tauri build -- --no-bundle && bash scripts/package-arch.sh",
     "tauri": "tauri"
   },
   "dependencies": {

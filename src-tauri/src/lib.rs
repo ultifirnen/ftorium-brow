@@ -1,7 +1,9 @@
 mod blocker;
 mod favicon;
+mod history_log;
 mod permissions;
 mod store;
+use gtk::prelude::WidgetExt;
 use serde::Serialize;
 use tauri::webview::WebviewBuilder;
 use tauri::{
@@ -69,6 +71,37 @@ fn watch(app: &AppHandle, webview: &tauri::Webview, tab_id: u32, url: String) ->
 
         let handle = app.clone();
         view.connect_load_changed(move |v, _| publish(&handle, tab_id, v));
+
+        let handle = app.clone();
+        view.connect_key_press_event(move |_, event| {
+            use gtk::{gdk::ModifierType, glib::Propagation};
+            let mods = event.state();
+            if !mods.contains(ModifierType::CONTROL_MASK)
+                || mods.intersects(
+                    ModifierType::SHIFT_MASK | ModifierType::MOD1_MASK | ModifierType::SUPER_MASK,
+                )
+                || ACTIVE_TAB.load(Ordering::Relaxed) != tab_id
+            {
+                return Propagation::Proceed;
+            }
+            let code = match event
+                .keyval()
+                .to_unicode()
+                .and_then(|c| c.to_lowercase().next())
+            {
+                Some('l' | 'д') => "KeyL",
+                Some('t' | 'е') => "KeyT",
+                Some('w' | 'ц') => "KeyW",
+                Some('h' | 'р') => "KeyH",
+                Some(',' | 'б') => "Comma",
+                _ => return Propagation::Proceed,
+            };
+            if let Some(main) = handle.get_webview("main") {
+                let _ = main.set_focus();
+                let _ = handle.emit_to("main", "browser-shortcut", (tab_id, code));
+            }
+            Propagation::Stop
+        });
 
         favicon::watch(&app, &view, tab_id);
         permissions::install(&view);

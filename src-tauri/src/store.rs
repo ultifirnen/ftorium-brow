@@ -1,9 +1,11 @@
+use super::history_log::{read_lines, without_visit};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, Url};
 
+static HISTORY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 const HISTORY_FILE: &str = "history.log";
 const SEARCH_FILE: &str = "searches.log";
 const PINNED_FILE: &str = "pinned.json";
@@ -76,26 +78,23 @@ fn append_line(path: &Path, line: &str) -> Result<(), String> {
     writeln!(file, "{line}").map_err(|e| e.to_string())
 }
 
-fn read_lines(path: &Path) -> Vec<String> {
-    std::fs::read_to_string(path)
-        .map(|text| text.lines().map(String::from).collect())
-        .unwrap_or_default()
-}
-
-fn rewrite_without(path: &Path, keep: impl Fn(&str) -> bool) -> Result<(), String> {
-    let kept: Vec<String> = read_lines(path)
-        .into_iter()
-        .filter(|line| keep(line))
-        .collect();
-    let mut text = kept.join("\n");
-    if !text.is_empty() {
-        text.push('\n');
+fn remove_visit(path: &Path, time: u64, url: &str, title: &str) -> Result<(), String> {
+    let Some(lines) = without_visit(path, time, url, title)? else {
+        return Ok(());
+    };
+    let mut temp =
+        tempfile::NamedTempFile::new_in(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    for line in lines {
+        writeln!(temp, "{line}").map_err(|e| e.to_string())?;
     }
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    temp.as_file().sync_all().map_err(|e| e.to_string())?;
+    temp.persist(path).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
 pub fn history_add(app: AppHandle, url: String, title: String) -> Result<(), String> {
+    let _guard = HISTORY_LOCK.lock().map_err(|e| e.to_string())?;
     let Some(url) = web_url(&url) else {
         return Ok(());
     };
@@ -105,6 +104,7 @@ pub fn history_add(app: AppHandle, url: String, title: String) -> Result<(), Str
 
 #[tauri::command]
 pub fn search_add(app: AppHandle, query: String) -> Result<(), String> {
+    let _guard = HISTORY_LOCK.lock().map_err(|e| e.to_string())?;
     let query = clean(&query, 300);
     if query.is_empty() {
         return Ok(());
@@ -115,9 +115,10 @@ pub fn search_add(app: AppHandle, query: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn history_load(app: AppHandle) -> Result<HistoryData, String> {
+    let _guard = HISTORY_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = data_dir(&app)?;
 
-    let mut visits: Vec<Visit> = read_lines(&dir.join(HISTORY_FILE))
+    let mut visits: Vec<Visit> = read_lines(&dir.join(HISTORY_FILE))?
         .iter()
         .filter_map(|line| {
             let mut parts = line.splitn(3, '\t');
@@ -130,7 +131,7 @@ pub fn history_load(app: AppHandle) -> Result<HistoryData, String> {
     visits.reverse();
     visits.truncate(MAX_VISITS);
 
-    let mut searches: Vec<Search> = read_lines(&dir.join(SEARCH_FILE))
+    let mut searches: Vec<Search> = read_lines(&dir.join(SEARCH_FILE))?
         .iter()
         .filter_map(|line| {
             let mut parts = line.splitn(2, '\t');
@@ -146,13 +147,15 @@ pub fn history_load(app: AppHandle) -> Result<HistoryData, String> {
 }
 
 #[tauri::command]
-pub fn history_remove(app: AppHandle, url: String) -> Result<(), String> {
+pub fn history_remove(app: AppHandle, time: u64, url: String, title: String) -> Result<(), String> {
+    let _guard = HISTORY_LOCK.lock().map_err(|e| e.to_string())?;
     let path = data_dir(&app)?.join(HISTORY_FILE);
-    rewrite_without(&path, |line| line.split('\t').nth(1) != Some(url.as_str()))
+    remove_visit(&path, time, &url, &title)
 }
 
 #[tauri::command]
 pub fn history_clear(app: AppHandle) -> Result<(), String> {
+    let _guard = HISTORY_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = data_dir(&app)?;
     for name in [HISTORY_FILE, SEARCH_FILE] {
         std::fs::write(dir.join(name), "").map_err(|e| e.to_string())?;

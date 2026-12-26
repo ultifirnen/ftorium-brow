@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=ftorium
+GenericName=Web Browser
+GenericName[ru]=Веб-браузер
+Comment=Browse the web with ftorium
+Comment[ru]=Просмотр веб-страниц в ftorium
+Exec=ftorium
+Icon=ftorium
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=browser;web;internet;
+Keywords[ru]=браузер;веб;интернет;фториум;
+StartupWMClass=ftorium

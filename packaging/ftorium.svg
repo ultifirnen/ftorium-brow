@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>ftorium</title>
+  <rect x="3" y="3" width="58" height="58" rx="6" fill="#151819" stroke="#91cdb9" stroke-width="2"/>
+  <path fill="#91cdb9" d="M22 16h26v7H30v8h14v7H30v14h-8z"/>
+  <path fill="none" stroke="#e5e9e8" stroke-width="2" stroke-linecap="round"
+        d="M16 13a3 3 0 1 1-6 0 3 3 0 1 1 6 0v3q0 4-5 4"/>
+</svg>
